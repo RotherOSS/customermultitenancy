@@ -4,7 +4,7 @@
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
 # Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
-# $origin: otobo - ff9e297baf287e16071d3ac6ad7f6c13f11ac7fa - Kernel/Modules/AdminCustomerUser.pm
+# $origin: otobo - 0a8ad227b58d45e8d2acb262018d6bb38649df8e - Kernel/Modules/AdminCustomerUser.pm
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -391,6 +391,26 @@ sub Run {
                     %GetParam,
                     UserID => $Self->{UserID},
                 );
+
+                # If the login changed or the customer user is set to invalid,
+                #   remove all sessions of that customer user (as done for agents in AdminUser).
+                if (
+                    $UpdateSuccess
+                    && $CurrentUserData{UserLogin}
+                    && (
+                        $CurrentUserData{UserLogin} ne ( $GetParam{UserLogin} // '' )
+                        || (
+                            $GetParam{ValidID}
+                            && !grep { $_ eq $GetParam{ValidID} } @ValidIDList
+                        )
+                    )
+                    )
+                {
+                    $Kernel::OM->Get('Kernel::System::AuthSession')->RemoveSessionByUser(
+                        UserLogin => $CurrentUserData{UserLogin},
+                        UserType  => 'Customer',
+                    );
+                }
             }
 
             if ( $GetParam{UserPassword} && ( $CurrentUserData{UserPassword} // '' ) ne $GetParam{UserPassword} ) {

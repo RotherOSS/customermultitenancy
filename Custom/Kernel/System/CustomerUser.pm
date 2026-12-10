@@ -4,7 +4,7 @@
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
 # Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
-# $origin: otobo - 38263acff3a1cdb5418277450b9efbb81cbc2d25 - Kernel/System/CustomerUser.pm
+# $origin: otobo - 0a8ad227b58d45e8d2acb262018d6bb38649df8e - Kernel/System/CustomerUser.pm
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -1272,9 +1272,12 @@ sub CustomerUserUpdate {
 to set customer users passwords
 
     $CustomerUserObject->SetPassword(
-        UserLogin => 'some-login',
-        PW        => 'some-new-password'
+        UserLogin     => 'some-login',
+        PW            => 'some-new-password',
+        KeepSessionID => '1234567890123456',    # optional, keep this session
     );
+
+All existing sessions of the customer user, except the one given in C<KeepSessionID>, are removed.
 
 =cut
 

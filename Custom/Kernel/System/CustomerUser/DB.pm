@@ -4,7 +4,7 @@
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
 # Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
-# $origin: otobo - 2ad6f611d2abac5f4b3f6dc7e242a518b7d68069 - Kernel/System/CustomerUser/DB.pm
+# $origin: otobo - 0a8ad227b58d45e8d2acb262018d6bb38649df8e - Kernel/System/CustomerUser/DB.pm
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -1937,6 +1937,13 @@ sub SetPassword {
         );
 
         $Self->_CustomerUserCacheClear( UserLogin => $Param{UserLogin} );
+
+        # Drop existing sessions so a previous login cannot be reused.
+        $Kernel::OM->Get('Kernel::System::AuthSession')->RemoveSessionByUser(
+            UserLogin     => $Param{UserLogin},
+            UserType      => 'Customer',
+            KeepSessionID => $Param{KeepSessionID},
+        );
 
         return 1;
     }
