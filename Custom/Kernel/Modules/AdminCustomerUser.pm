@@ -4,7 +4,7 @@
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
 # Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
-# $origin: otobo - 6efdc7bf2a3325277cd79a60f0f2407f8ad59e87 - Kernel/Modules/AdminCustomerUser.pm
+# $origin: otobo - 2c16f9d76716bbfa7716d5dfcdc542a890eb349e - Kernel/Modules/AdminCustomerUser.pm
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -355,7 +355,7 @@ sub Run {
 
             # check remaining non-dynamic-field mandatory fields
             else {
-                $GetParam{ $Entry->[0] } = $ParamObject->GetParam( Param => $Entry->[0] ) || '';
+                $GetParam{ $Entry->[0] } = $ParamObject->GetParam( Param => $Entry->[0] ) // '';
 
                 next ENTRY if $UpdateOnlyPreferences;
 
@@ -409,6 +409,26 @@ sub Run {
                     %GetParam,
                     UserID => $Self->{UserID},
                 );
+
+                # If the login changed or the customer user is set to invalid,
+                #   remove all sessions of that customer user (as done for agents in AdminUser).
+                if (
+                    $UpdateSuccess
+                    && $CurrentUserData{UserLogin}
+                    && (
+                        $CurrentUserData{UserLogin} ne ( $GetParam{UserLogin} // '' )
+                        || (
+                            $GetParam{ValidID}
+                            && !grep { $_ eq $GetParam{ValidID} } @ValidIDList
+                        )
+                    )
+                    )
+                {
+                    $Kernel::OM->Get('Kernel::System::AuthSession')->RemoveSessionByUser(
+                        UserLogin => $CurrentUserData{UserLogin},
+                        UserType  => 'Customer',
+                    );
+                }
             }
 
             if ( $GetParam{UserPassword} && ( $CurrentUserData{UserPassword} // '' ) ne $GetParam{UserPassword} ) {
@@ -636,7 +656,7 @@ sub Run {
 
             # check remaining non-dynamic-field mandatory fields
             else {
-                $GetParam{ $Entry->[0] } = $ParamObject->GetParam( Param => $Entry->[0] ) || '';
+                $GetParam{ $Entry->[0] } = $ParamObject->GetParam( Param => $Entry->[0] ) // '';
                 if ( !$GetParam{ $Entry->[0] } && $Entry->[4] ) {
                     $Errors{ $Entry->[0] . 'Invalid' } = 'ServerError';
                 }
@@ -1396,7 +1416,7 @@ sub _Edit {
         }
 # EO CustomerMultitenancy
         else {
-            $Param{Value} = $Param{ $Entry->[0] } || '';
+            $Param{Value} = $Param{ $Entry->[0] } // '';
         }
 
         # add form option

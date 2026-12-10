@@ -4,7 +4,7 @@
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
 # Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
-# $origin: otobo - 1b8118bfd450f9745b97f3dd4ea9794249aaf0a0 - Kernel/System/CustomerUser/DB.pm
+# $origin: otobo - 2c16f9d76716bbfa7716d5dfcdc542a890eb349e - Kernel/System/CustomerUser/DB.pm
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -1527,12 +1527,7 @@ sub CustomerUserAdd {
             }
         }
         else {
-            if ( $Param{ $Entry->[0] } ) {
-                $Value{ $Entry->[0] } = $Param{ $Entry->[0] };
-            }
-            else {
-                $Value{ $Entry->[0] } = '';
-            }
+            $Value{ $Entry->[0] } = $Param{ $Entry->[0] } // '';
         }
     }
 
@@ -1686,12 +1681,7 @@ sub CustomerUserUpdate {
             }
         }
         else {
-            if ( $Param{ $Entry->[0] } ) {
-                $Value{ $Entry->[0] } = $Param{ $Entry->[0] };
-            }
-            else {
-                $Value{ $Entry->[0] } = "";
-            }
+            $Value{ $Entry->[0] } = $Param{ $Entry->[0] } // '';
         }
     }
 
@@ -1949,6 +1939,13 @@ sub SetPassword {
         );
 
         $Self->_CustomerUserCacheClear( UserLogin => $Param{UserLogin} );
+
+        # Drop existing sessions so a previous login cannot be reused.
+        $Kernel::OM->Get('Kernel::System::AuthSession')->RemoveSessionByUser(
+            UserLogin     => $Param{UserLogin},
+            UserType      => 'Customer',
+            KeepSessionID => $Param{KeepSessionID},
+        );
 
         return 1;
     }
