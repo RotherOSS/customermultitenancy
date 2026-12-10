@@ -4,7 +4,7 @@
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
 # Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
-# $origin: otobo - aeb3ebd75e18f2836bd7c82ebeacfa4b2330fbd9 - Kernel/System/CustomerUser/LDAP.pm
+# $origin: otobo - 5ff8002c83fd604cb981b1b50a14c86bccf5c76a - Kernel/System/CustomerUser/LDAP.pm
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -59,7 +59,7 @@ sub new {
         $Self->{$Needed} = $Param{$Needed} || die "Got no $Needed!";
     }
 
-    # max shown user a search list
+    # max shown user per search list
     $Self->{UserSearchListLimit} = $Self->{CustomerUserMap}->{CustomerUserSearchListLimit} || 200;
 
     # get ldap preferences
@@ -1556,20 +1556,21 @@ sub CustomerUserDataGet {
 
     # build the UserMailString, e.g q{"Troy Andrews Cold Room \"The Fridge\"    🥶" <unittest@example.org>}
     {
+        # It can be configured which fields make up UserMailString
         my $Fields = $Self->{CustomerUserMap}->{CustomerUserListFields};
         if ( !IsArrayRefWithData($Fields) ) {
             $Fields = [ 'first_name', 'last_name', 'email', ];
         }
 
+        # Collect the values, keeping the empty values. Note that keeping
+        # an empty address diverges from the behavior in rel-11_0.
         my @Values;
-        FIELD:
         for my $Field ( $Fields->@* ) {
 
             # _ConvertFrom() is usually a no-op
             my $Value = $Self->_ConvertFrom( $Result2->get_value($Field) ) || '';
 
-            # it is not obvious why q{0} is not a valid value
-            next FIELD unless $Value;
+            $Value //= '';
 
             if ( $Field =~ /^targetaddress$/i ) {
                 $Value =~ s/SMTP:(.*)/$1/;
@@ -1580,16 +1581,31 @@ sub CustomerUserDataGet {
 
         if (@Values) {
 
-            # Format compliant to RFC 5322. This is relevant when the real name
-            # contain commas, double quotes, or other special symbols.
-            #
             # It is expected that the last part is the address.
-            my $Address = pop @Values;
-            my $Phrase  = join ' ', @Values;
-            $Data{UserMailString} = $Kernel::OM->Get('Kernel::System::EmailAddress')->Format(
-                RealName => $Phrase,
-                Address  => $Address,
-            );
+            # Check whether this is a valid address.
+            my $BareAddress   = pop @Values;
+            my $AddressObject = Email::Address::XS->parse_bare_address($BareAddress);
+            if ( $AddressObject->is_valid ) {
+
+                # Format compliant to RFC 5322. This is relevant when the real name
+                # contain commas, double quotes, or other special symbols.
+                # Empty fields are discarded in order to avoid consecutive spaces.
+                # The value 0 does not count as empty.
+                my $Phrase = join ' ', grep { defined $_ && $_ ne '' } @Values;
+                $AddressObject->phrase($Phrase);
+                $Data{UserMailString} = $Kernel::OM->Get('Kernel::System::EmailAddress')->Format(
+                    AddressObject => $AddressObject
+                );
+            }
+            else {
+
+                # fall back to the approach taken in OTOBO 11.0
+                # Look for something resembling a bare email at the end.
+                # Format it with '"' and '<>'
+                my $UserMailString = join ' ', @Values, $BareAddress;
+                $UserMailString =~ s/^(.*)\s(.+?\@.+?\..+?)(\s|)$/"$1" <$2>/;
+                $Data{UserMailString} = $UserMailString;
+            }
         }
         else {
             $Data{UserMailString} = '';

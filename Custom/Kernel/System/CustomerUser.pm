@@ -4,7 +4,7 @@
 # Copyright (C) 2001-2020 OTRS AG, https://otrs.com/
 # Copyright (C) 2019-2026 Rother OSS GmbH, https://otobo.io/
 # --
-# $origin: otobo - a2a5e23691d1a00610f14606edb00523361f913d - Kernel/System/CustomerUser.pm
+# $origin: otobo - 85ad82bf340ed67ce229b0fb25a426b19c8d23a6 - Kernel/System/CustomerUser.pm
 # --
 # This program is free software: you can redistribute it and/or modify it under
 # the terms of the GNU General Public License as published by the Free Software
@@ -986,16 +986,16 @@ sub CustomerUserDataGet {
     SOURCE:
     for my $Count ( '', 1 .. 10 ) {
 
-        next SOURCE if !$Self->{"CustomerUser$Count"};
+        # only consider configured backends
+        next SOURCE unless $Self->{"CustomerUser$Count"};
 
         my %Customer = $Self->{"CustomerUser$Count"}->CustomerUserDataGet(%Param);
-        next SOURCE if !%Customer;
+
+        # try next backend when no customer user was found
+        next SOURCE unless %Customer;
 
         # generate the full name and save it in the hash
-        my $UserFullname = $Self->CustomerName(%Customer);
-
-        # save the generated fullname in the hash.
-        $Customer{UserFullname} = $UserFullname;
+        $Customer{UserFullname} = $Self->CustomerName(%Customer);
 
         # add preferences defaults
         my $Config = $ConfigObject->Get('CustomerPreferencesGroups');
@@ -1029,8 +1029,8 @@ sub CustomerUserDataGet {
         if ( IsArrayRefWithData( $Self->{"CustomerUser$Count"}->{CustomerUserMap}->{Map} ) ) {
             CUSTOMERUSERFIELD:
             for my $CustomerUserField ( @{ $Self->{"CustomerUser$Count"}->{CustomerUserMap}->{Map} } ) {
-                next CUSTOMERUSERFIELD if $CustomerUserField->[5] ne 'dynamic_field';
-                next CUSTOMERUSERFIELD if !$DynamicFieldLookup{ $CustomerUserField->[2] };
+                next CUSTOMERUSERFIELD unless $CustomerUserField->[5] eq 'dynamic_field';        # index 5 is 'storage-type'
+                next CUSTOMERUSERFIELD unless $DynamicFieldLookup{ $CustomerUserField->[2] };    # index 2 is 'storage'
 
                 my $Value = $DynamicFieldBackendObject->ValueGet(
                     DynamicFieldConfig => $DynamicFieldLookup{ $CustomerUserField->[2] },
@@ -1275,9 +1275,12 @@ sub CustomerUserUpdate {
 to set customer users passwords
 
     $CustomerUserObject->SetPassword(
-        UserLogin => 'some-login',
-        PW        => 'some-new-password'
+        UserLogin     => 'some-login',
+        PW            => 'some-new-password',
+        KeepSessionID => '1234567890123456',    # optional, keep this session
     );
+
+All existing sessions of the customer user, except the one given in C<KeepSessionID>, are removed.
 
 =cut
 
